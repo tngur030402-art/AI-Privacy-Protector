@@ -1,0 +1,56 @@
+import tempfile
+from pathlib import Path
+import cv2
+import numpy as np
+import streamlit as st
+from mosaic import protect
+from video_processor import process_video
+
+st.set_page_config(page_title='AI Privacy Protector', layout='wide')
+st.title('AI Privacy Protector')
+st.write('사진과 동영상의 얼굴을 자동으로 모자이크 처리합니다.')
+method = st.sidebar.radio('처리 방식', ['Mosaic', 'Blur','Circular Blur', 'Bounding Box'])
+strength = st.sidebar.slider('처리 강도', 5, 50, 20)
+file = st.file_uploader('사진 또는 동영상 업로드', type=['jpg', 'jpeg', 'png', 'mp4', 'avi', 'mov'])
+st.caption('얼굴 검출이 누락될 수 있으므로 공유 전에 결과를 직접 확인하세요.')
+if file:
+    suffix = Path(file.name).suffix.lower()
+    if suffix in ['.jpg', '.jpeg', '.png']:
+        frame = cv2.imdecode(np.frombuffer(file.getvalue(), np.uint8), cv2.IMREAD_COLOR)
+        if frame is None:
+            st.error('이미지를 읽을 수 없습니다.')
+        else:
+            result, count = protect(frame, strength, method)
+            a, b = st.columns(2)
+            a.image(frame, channels='BGR', caption='원본')
+            b.image(result, channels='BGR', caption='처리 결과')
+            st.write(f'검출된 얼굴: {count}개')
+            ok, encoded = cv2.imencode('.png', result)
+            if ok:
+                st.download_button('결과 다운로드', encoded.tobytes(), 'protected.png', 'image/png')
+    elif st.button('동영상 처리 시작'):
+        progress = st.progress(0, text='동영상 처리 준비 중...')
+
+        def update_progress(processed: int, total: int) -> None:
+            if total > 0:
+                percent = min(99, processed * 100 // total)
+                previous = min(99, (processed - 1) * 100 // total)
+                if processed == 1 or percent != previous:
+                    progress.progress(percent, text=f'동영상 처리 중... {percent}%')
+            elif processed == 1 or processed % 30 == 0:
+                progress.progress(0, text=f'동영상 처리 중... {processed}개 프레임 완료')
+
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                source = Path(folder) / ('input' + suffix)
+                target = Path(folder) / 'protected.mp4'
+                source.write_bytes(file.getvalue())
+                frames = process_video(source, target, strength, method, update_progress)
+                video_bytes = target.read_bytes()
+        except (ValueError, OSError, cv2.error) as error:
+            progress.empty()
+            st.error(f'동영상 처리 실패 ({error})')
+        else:
+            progress.progress(100, text='동영상 처리 완료')
+            st.success(f'{frames}개 프레임 처리 완료 (음성 제외)')
+            st.download_button('동영상 다운로드', video_bytes, 'protected.mp4', 'video/mp4')
