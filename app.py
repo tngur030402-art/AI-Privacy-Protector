@@ -8,7 +8,7 @@ from mosaic import protect
 st.set_page_config(page_title='AI Privacy Protector', layout='wide')
 st.title('AI Privacy Protector')
 st.write('사진과 동영상의 얼굴을 자동으로 모자이크 처리합니다.')
-method = st.sidebar.radio('처리 방식', ['Mosaic', 'Blur'])
+method = st.sidebar.radio('처리 방식', ['Mosaic', 'Blur','Circular Blur', 'Bounding Box'])
 strength = st.sidebar.slider('처리 강도', 5, 50, 20)
 file = st.file_uploader('사진 또는 동영상 업로드', type=['jpg', 'jpeg', 'png', 'mp4', 'avi', 'mov'])
 st.caption('얼굴 검출이 누락될 수 있으므로 공유 전에 결과를 직접 확인하세요.')
