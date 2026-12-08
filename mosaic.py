@@ -1,4 +1,3 @@
-
 import cv2
 import numpy as np
 
@@ -12,6 +11,8 @@ if detector.empty():
 
 
 def protect(frame, strength=20, method='Mosaic', show_boxes=False):
+    if method not in ('Mosaic', 'Blur', 'Circular Blur', 'Bounding Box'):
+        raise ValueError(f'지원하지 않는 처리 방식: {method}')
     strength = max(1, int(strength))
 
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -21,7 +22,7 @@ def protect(frame, strength=20, method='Mosaic', show_boxes=False):
 
     result = frame.copy()
 
-    for x, y, w, h in faces:
+    for x, y, w, h in faces if method != 'Bounding Box' else ():
         roi = result[y:y+h, x:x+w]
 
         # 사각형 블러
@@ -40,10 +41,6 @@ def protect(frame, strength=20, method='Mosaic', show_boxes=False):
 
             cv2.circle(mask, center, radius, 255, -1)
             roi = np.where(mask[:, :, None] > 0, blurred, roi)
-
-        # 얼굴 검출 영역 미리보기
-        elif method == 'Bounding Box':
-            pass
 
         # 사각형 모자이크
         else:
